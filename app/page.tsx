@@ -111,10 +111,6 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [dragging, setDragging] = useState(false);
-  // Detection thresholds configured before upload. Defaults keep the previous
-  // deployment's behaviour while allowing the user to tune the third model.
-  const [confidenceThreshold, setConfidenceThreshold] = useState(0.55);
-  const [iouThreshold, setIouThreshold] = useState(0.7);
 
   useEffect(() => {
     if (phase !== "scanning") return;
@@ -147,8 +143,6 @@ export default function Home() {
     try {
       const form = new FormData();
       form.append("image", next.file);
-      form.append("conf", confidenceThreshold.toFixed(2));
-      form.append("iou", iouThreshold.toFixed(2));
 
       const response = await fetch("/api/predict", {
         method: "POST",
@@ -175,7 +169,7 @@ export default function Home() {
       );
       setPhase("error");
     }
-  }, [confidenceThreshold, iouThreshold]);
+  }, []);
 
   const handleFile = useCallback(
     async (file: File | undefined) => {
@@ -255,48 +249,6 @@ export default function Home() {
             confident it is.
           </p>
         </header>
-
-        <section className={styles.settings}>
-          <div className={styles.controlGroup}>
-            <label className={styles.controlLabel}>
-              Detection confidence
-              <span className={styles.controlValue}>{(confidenceThreshold * 100).toFixed(0)}%</span>
-            </label>
-            <input
-              type="range"
-              min="0.05"
-              max="0.95"
-              step="0.05"
-              value={confidenceThreshold}
-              onChange={(event) =>
-                setConfidenceThreshold(parseFloat(event.target.value))
-              }
-              className={styles.slider}
-            />
-            <span className={styles.controlHint}>
-              Minimum confidence for a Joshua detection
-            </span>
-          </div>
-
-          <div className={styles.controlGroup}>
-            <label className={styles.controlLabel}>
-              IoU threshold
-              <span className={styles.controlValue}>{(iouThreshold * 100).toFixed(0)}%</span>
-            </label>
-            <input
-              type="range"
-              min="0.1"
-              max="0.9"
-              step="0.05"
-              value={iouThreshold}
-              onChange={(event) => setIouThreshold(parseFloat(event.target.value))}
-              className={styles.slider}
-            />
-            <span className={styles.controlHint}>
-              Box overlap filter for duplicate detections
-            </span>
-          </div>
-        </section>
 
         <section className={styles.workspace}>
           <div className={styles.uploadColumn}>
@@ -465,7 +417,6 @@ export default function Home() {
                 <p className={styles.resultKicker}>No photo yet</p>
                 <p className={styles.resultTitle}>Waiting for an image</p>
                 <ol className={styles.steps}>
-                  <li>Adjust the detection thresholds above if needed.</li>
                   <li>Choose a photo of Joshua — or someone else.</li>
                   <li>The image is resized in your browser and sent to the detector.</li>
                   <li>The trained model returns a label and a confidence score.</li>

@@ -5,7 +5,6 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MATCH_CONFIDENCE = Number(process.env.MATCH_CONFIDENCE ?? 0.6);
-const TARGET_CLASS = process.env.TARGET_CLASS?.trim() || "Joshua";
 const UPSTREAM_TIMEOUT_MS = 55_000;
 
 type RawBox = { x1?: number; y1?: number; x2?: number; y2?: number };
@@ -52,12 +51,6 @@ function isFile(value: FormDataEntryValue | null): value is File {
   );
 }
 
-function parseThreshold(value: FormDataEntryValue | null, fallback: number) {
-  if (typeof value !== "string" || value.trim() === "") return fallback;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : fallback;
-}
-
 export async function POST(req: NextRequest) {
   const apiKey = process.env.ULTRALYTICS_API_KEY;
   const endpoint = process.env.ULTRALYTICS_ENDPOINT;
@@ -87,19 +80,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No image uploaded." }, { status: 400 });
   }
 
-  // Read detection thresholds from the upload request. The UI sends these
-  // values, so the same confidence threshold is used for inference and for
-  // deciding whether the target class is a match.
-  const envMatchConfidence = Number.isFinite(MATCH_CONFIDENCE)
-    ? Math.min(1, Math.max(0, MATCH_CONFIDENCE))
-    : 0.6;
-  const conf = parseThreshold(form.get("conf"), envMatchConfidence);
-  const iou = parseThreshold(form.get("iou"), 0.7);
-
   const body = new FormData();
   body.append("file", file, file.name || "upload.jpg");
-  body.append("conf", conf.toString());
-  body.append("iou", iou.toString());
+  body.append("conf", "0.25");
+  body.append("iou", "0.7");
   body.append("imgsz", "640");
   // Ask the endpoint for boxes as 0-1 fractions so the browser can scale them
   // to any display size without knowing the original resolution.
@@ -184,15 +168,14 @@ export async function POST(req: NextRequest) {
     .filter((box) => box.x2 > box.x1 && box.y2 > box.y1)
     .sort((a, b) => b.confidence - a.confidence);
 
-  const target = TARGET_CLASS.toLowerCase();
   const match = boxes.find(
-    (box) => box.label.toLowerCase() === target && box.confidence >= conf,
+    (box) => box.label.toLowerCase() === "joshua" && box.confidence >= MATCH_CONFIDENCE,
   );
 
   if (match) {
     return NextResponse.json({
       is_joshua: true,
-      name: TARGET_CLASS,
+      name: "Joshua",
       confidence: Number(match.confidence.toFixed(3)),
       boxes,
     });
@@ -201,7 +184,7 @@ export async function POST(req: NextRequest) {
   const best = boxes[0];
   return NextResponse.json({
     is_joshua: false,
-    name: boxes.length ? `Not ${TARGET_CLASS}` : "No person detected",
+    name: boxes.length ? "Not Joshua" : "No person detected",
     confidence: Number((best?.confidence ?? 0).toFixed(3)),
     boxes,
   });

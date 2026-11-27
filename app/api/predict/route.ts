@@ -7,7 +7,16 @@ export const maxDuration = 60;
 const MATCH_CONFIDENCE = Number(process.env.MATCH_CONFIDENCE ?? 0.6);
 const UPSTREAM_TIMEOUT_MS = 55_000;
 
-type RawBox = { x1?: number; y1?: number; x2?: number; y2?: number };
+type RawBox = {
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+  x3?: number;
+  y3?: number;
+  x4?: number;
+  y4?: number;
+};
 
 type RawResult = {
   class?: number;
@@ -152,20 +161,37 @@ export async function POST(req: NextRequest) {
     return value > 1.5 ? clamp01(value / (total || 1)) : clamp01(value);
   };
 
+  const points = (values: Array<number | undefined>, total: number) =>
+    values
+      .filter((value): value is number => typeof value === "number" && Number.isFinite(value))
+      .map((value) => toFraction(value, total));
+
   const boxes: Box[] = results
     .filter((result) => result.box)
     .map((result) => {
       const box = result.box ?? {};
+      // The third model returns oriented bounding boxes (x1..y4). Convert the
+      // rotated quadrilateral to its axis-aligned rectangle for the overlay.
+      const xs = points([box.x1, box.x2, box.x3, box.x4], pixelWidth);
+      const ys = points([box.y1, box.y2, box.y3, box.y4], pixelHeight);
       return {
         label: result.name ?? String(result.class ?? "unknown"),
         confidence: Number(result.confidence ?? 0),
-        x1: toFraction(box.x1, pixelWidth),
-        y1: toFraction(box.y1, pixelHeight),
-        x2: toFraction(box.x2, pixelWidth),
-        y2: toFraction(box.y2, pixelHeight),
+        x1: Math.min(...xs),
+        y1: Math.min(...ys),
+        x2: Math.max(...xs),
+        y2: Math.max(...ys),
       };
     })
-    .filter((box) => box.x2 > box.x1 && box.y2 > box.y1)
+    .filter(
+      (box) =>
+        Number.isFinite(box.x1) &&
+        Number.isFinite(box.y1) &&
+        Number.isFinite(box.x2) &&
+        Number.isFinite(box.y2) &&
+        box.x2 > box.x1 &&
+        box.y2 > box.y1,
+    )
     .sort((a, b) => b.confidence - a.confidence);
 
   const match = boxes.find(

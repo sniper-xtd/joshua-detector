@@ -161,17 +161,8 @@ display size. A match requires a `TARGET_CLASS` detection at or above the submit
 
 ### `GET /api/predict`
 
-Returns the configuration status without exposing secret values:
-
-```json
-{
-  "configured": true,
-  "targetClass": "Joshua",
-  "fallbackMatchConfidence": 0.55
-}
-```
-
-Useful for checking that environment variables made it into a deployment.
+Returns `{ "configured": true | false }`. Useful for checking that the environment variables made
+it into a deployment without exposing their values.
 
 ## Model and dataset
 

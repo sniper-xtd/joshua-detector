@@ -20,6 +20,8 @@ Browser ──upload──▶ Next.js /api/predict (Vercel)
 ## Features
 
 - Drag-and-drop or file-picker upload
+- Adjustable **confidence** and **IoU** thresholds before choosing a photo
+- Minimal light Material-style UI with a plain background
 - Images resized and re-encoded **in the browser** (≤1280 px, <4.5 MB) so they fit Vercel's request limit
 - Bounding boxes drawn over the uploaded photo
 - Clear verdict: **This is Joshua** / **Not Joshua** / **No person detected**, with a confidence meter
@@ -64,8 +66,10 @@ cp .env.example .env.local
 |---|---|---|
 | `ULTRALYTICS_API_KEY` | yes | Platform key created in **Settings → API Keys**. Must be the key bound to the endpoint at creation time. |
 | `ULTRALYTICS_ENDPOINT` | yes | Endpoint URL from the deployment's **Predict** tab, e.g. `https://predict-abc123.a.run.app`. `/predict` is appended automatically. |
+| `TARGET_CLASS` | no | Class name to treat as a match. Defaults to `Joshua`; comparison is case-insensitive. |
+| `MATCH_CONFIDENCE` | no | Fallback match threshold (default `0.6`) when a request does not send a confidence value. The web UI's confidence slider overrides it. |
 
-Both are server-only. Do **not** add a `NEXT_PUBLIC_` prefix, and never commit `.env.local`.
+The first two are server-only. Do **not** add a `NEXT_PUBLIC_` prefix, and never commit `.env.local`.
 
 ## Run locally
 
@@ -136,7 +140,9 @@ Check that `.env.local`, the dataset and any local weights are **not** in the co
 
 ### `POST /api/predict`
 
-Multipart form field: `image` (JPG/PNG/WebP).
+Multipart form fields: `image` (JPG/PNG/WebP), optional `conf` (0–1) and optional `iou` (0–1).
+The UI sends both values from its sliders; the route forwards them to the endpoint and uses `conf`
+as the match threshold.
 
 ```json
 {
@@ -150,7 +156,8 @@ Multipart form field: `image` (JPG/PNG/WebP).
 ```
 
 Box coordinates are normalized `0–1` relative to the image, so the browser can draw them at any
-display size. A match requires a `joshua` detection at **≥ 0.6** confidence.
+display size. A match requires a `TARGET_CLASS` detection at or above the submitted `conf` value
+(or `MATCH_CONFIDENCE` when `conf` is omitted).
 
 ### `GET /api/predict`
 

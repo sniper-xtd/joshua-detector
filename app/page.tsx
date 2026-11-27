@@ -33,6 +33,14 @@ const MAX_SIDE = 1280;
 // Vercel rejects request bodies above 4.5 MB, so stay comfortably below it.
 const MAX_BYTES = 4 * 1024 * 1024;
 
+const SAMPLE_IMAGES = [
+  { src: "/samples/sample-1.jpg", label: "Sample 1" },
+  { src: "/samples/sample-2.jpg", label: "Sample 2" },
+  { src: "/samples/sample-3.jpg", label: "Sample 3" },
+  { src: "/samples/sample-4.jpg", label: "Sample 4" },
+  { src: "/samples/sample-5.jpg", label: "Sample 5" },
+] as const;
+
 function canvasToBlob(canvas: HTMLCanvasElement, quality: number) {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -203,6 +211,24 @@ export default function Home() {
     [runDetection],
   );
 
+  const handleSample = useCallback(
+    async (sample: (typeof SAMPLE_IMAGES)[number]) => {
+      try {
+        const response = await fetch(sample.src);
+        if (!response.ok) throw new Error("Could not load that sample image.");
+        const blob = await response.blob();
+        const file = new File([blob], `${sample.label}.jpg`, {
+          type: blob.type || "image/jpeg",
+        });
+        await handleFile(file);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not load that sample image.");
+        setPhase("error");
+      }
+    },
+    [handleFile],
+  );
+
   const reset = () => {
     selectionRef.current += 1;
     requestRef.current?.abort();
@@ -249,6 +275,27 @@ export default function Home() {
             confident it is.
           </p>
         </header>
+
+        <section className={styles.samples}>
+          <div className={styles.samplesHeader}>
+            <strong>Try a sample photo</strong>
+            <span>Click any image to run detection instantly</span>
+          </div>
+          <div className={styles.sampleGrid}>
+            {SAMPLE_IMAGES.map((sample) => (
+              <button
+                key={sample.src}
+                type="button"
+                className={styles.sampleButton}
+                onClick={() => void handleSample(sample)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sample.src} alt={sample.label} className={styles.sampleImage} />
+                <span className={styles.sampleLabel}>{sample.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         <section className={styles.workspace}>
           <div className={styles.uploadColumn}>
@@ -417,7 +464,7 @@ export default function Home() {
                 <p className={styles.resultKicker}>No photo yet</p>
                 <p className={styles.resultTitle}>Waiting for an image</p>
                 <ol className={styles.steps}>
-                  <li>Choose a photo of Joshua — or someone else.</li>
+                  <li>Choose a sample above or upload a photo of Joshua — or someone else.</li>
                   <li>The image is resized in your browser and sent to the detector.</li>
                   <li>The trained model returns a label and a confidence score.</li>
                 </ol>

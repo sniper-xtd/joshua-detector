@@ -20,6 +20,7 @@ Browser ──upload──▶ Next.js /api/predict (Vercel)
 ## Features
 
 - Drag-and-drop or file-picker upload
+- Five clickable sample photos for quick demonstrations
 - Images resized and re-encoded **in the browser** (≤1280 px, <4.5 MB) so they fit Vercel's request limit
 - Bounding boxes drawn over the uploaded photo
 - Clear verdict: **This is Joshua** / **Not Joshua** / **No person detected**, with a confidence meter
@@ -47,6 +48,8 @@ joshua-detector/
 │   ├── globals.css
 │   └── api/
 │       └── predict/route.ts     # proxy to the Ultralytics endpoint
+├── public/
+│   └── samples/                 # five clickable demo images
 ├── .env.example
 ├── next.config.ts
 └── package.json
@@ -169,8 +172,9 @@ it into a deployment without exposing their values.
 | License | **None** — all rights reserved, not redistributed |
 | Deployment | Dedicated endpoint, 1 vCPU / 2 GiB, scale-to-zero |
 
-The dataset stays private: raw photos are not in this repository, and neither are the trained
-weights. Only the web application and this documentation are published.
+The full dataset stays private and is not in this repository, and neither are the trained weights.
+Five compressed demo images are included under `public/samples/` so visitors can try the app
+without uploading a personal photo.
 
 ## Troubleshooting
 

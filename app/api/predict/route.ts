@@ -5,6 +5,9 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MATCH_CONFIDENCE = Number(process.env.MATCH_CONFIDENCE ?? 0.6);
+const FALLBACK_MATCH_CONFIDENCE = Number.isFinite(MATCH_CONFIDENCE)
+  ? Math.min(1, Math.max(0, MATCH_CONFIDENCE))
+  : 0.6;
 const TARGET_CLASS = process.env.TARGET_CLASS?.trim() || "Joshua";
 const UPSTREAM_TIMEOUT_MS = 55_000;
 
@@ -90,10 +93,7 @@ export async function POST(req: NextRequest) {
   // Read detection thresholds from the upload request. The UI sends these
   // values, so the same confidence threshold is used for inference and for
   // deciding whether the target class is a match.
-  const envMatchConfidence = Number.isFinite(MATCH_CONFIDENCE)
-    ? Math.min(1, Math.max(0, MATCH_CONFIDENCE))
-    : 0.6;
-  const conf = parseThreshold(form.get("conf"), envMatchConfidence);
+  const conf = parseThreshold(form.get("conf"), FALLBACK_MATCH_CONFIDENCE);
   const iou = parseThreshold(form.get("iou"), 0.7);
 
   const body = new FormData();
@@ -210,5 +210,7 @@ export async function POST(req: NextRequest) {
 export function GET() {
   return NextResponse.json({
     configured: Boolean(process.env.ULTRALYTICS_API_KEY && process.env.ULTRALYTICS_ENDPOINT),
+    targetClass: TARGET_CLASS,
+    fallbackMatchConfidence: FALLBACK_MATCH_CONFIDENCE,
   });
 }

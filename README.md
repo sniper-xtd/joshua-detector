@@ -20,6 +20,7 @@ Browser ──upload──▶ Next.js /api/predict (Vercel)
 ## Features
 
 - Drag-and-drop or file-picker upload
+- Webcam capture with **Capture & scan**
 - Five clickable sample photos for quick demonstrations
 - Images resized and re-encoded **in the browser** (≤1280 px, <4.5 MB) so they fit Vercel's request limit
 - Bounding boxes drawn over the uploaded photo

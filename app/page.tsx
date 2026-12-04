@@ -112,6 +112,8 @@ export default function Home() {
   const requestRef = useRef<AbortController | null>(null);
   const previewUrlRef = useRef<string | null>(null);
   const selectionRef = useRef(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [result, setResult] = useState<Detection | null>(null);
@@ -119,6 +121,8 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [cameraBusy, setCameraBusy] = useState(false);
 
   useEffect(() => {
     if (phase !== "scanning") return;
@@ -135,7 +139,57 @@ export default function Home() {
     return () => {
       requestRef.current?.abort();
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!cameraOn || !video || !stream) return;
+    video.srcObject = stream;
+    void video.play().catch(() => undefined);
+  }, [cameraOn]);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOn(false);
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("This browser does not support webcam access.");
+      setPhase("error");
+      return;
+    }
+
+    setCameraBusy(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } },
+        audio: false,
+      });
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = stream;
+      setCameraOn(true);
+      setPhase((current) => (current === "error" ? "idle" : current));
+    } catch (cause) {
+      const message =
+        cause instanceof DOMException && cause.name === "NotAllowedError"
+          ? "Camera permission was denied. Allow camera access and try again."
+          : cause instanceof Error
+            ? cause.message
+            : "Could not access the webcam.";
+      setError(message);
+      setPhase("error");
+      setCameraOn(false);
+    } finally {
+      setCameraBusy(false);
+    }
   }, []);
 
   const runDetection = useCallback(async (next: Prepared) => {
@@ -211,9 +265,40 @@ export default function Home() {
     [runDetection],
   );
 
+  const captureWebcam = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      setError("The webcam is not ready yet. Try again in a moment.");
+      setPhase("error");
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setError("This browser cannot capture a webcam frame.");
+      setPhase("error");
+      return;
+    }
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    try {
+      const blob = await canvasToBlob(canvas, 0.92);
+      const file = new File([blob], "webcam-capture.jpg", { type: "image/jpeg" });
+      stopCamera();
+      await handleFile(file);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not capture the webcam photo.");
+      setPhase("error");
+    }
+  }, [handleFile, stopCamera]);
+
   const handleSample = useCallback(
     async (sample: (typeof SAMPLE_IMAGES)[number]) => {
       try {
+        stopCamera();
         const response = await fetch(sample.src);
         if (!response.ok) throw new Error("Could not load that sample image.");
         const blob = await response.blob();
@@ -226,7 +311,7 @@ export default function Home() {
         setPhase("error");
       }
     },
-    [handleFile],
+    [handleFile, stopCamera],
   );
 
   const reset = () => {
@@ -234,6 +319,7 @@ export default function Home() {
     requestRef.current?.abort();
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
+    stopCamera();
     setPrepared(null);
     setResult(null);
     setError(null);
@@ -271,8 +357,8 @@ export default function Home() {
             Is this <span className={styles.accent}>Joshua</span>?
           </h1>
           <p className={styles.lede}>
-            Upload a photo and a custom-trained YOLO model will look for Joshua and report how
-            confident it is.
+            Upload a photo or use your webcam. A custom-trained YOLO model will look for Joshua and
+            report how confident it is.
           </p>
         </header>
 
@@ -341,6 +427,27 @@ export default function Home() {
                   </div>
                 )}
               </div>
+            ) : cameraOn ? (
+              <div className={styles.cameraPanel}>
+                <div className={styles.cameraFrame}>
+                  <video ref={videoRef} className={styles.cameraVideo} autoPlay playsInline muted />
+                </div>
+                <p className={styles.cameraHint}>
+                  Position your face in the frame, then capture a photo to scan it.
+                </p>
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.primaryButton}
+                    onClick={() => void captureWebcam()}
+                  >
+                    Capture & scan
+                  </button>
+                  <button type="button" className={styles.secondaryButton} onClick={stopCamera}>
+                    Stop camera
+                  </button>
+                </div>
+              </div>
             ) : (
               <label
                 className={dragging ? `${styles.dropzone} ${styles.dropzoneActive}` : styles.dropzone}
@@ -364,6 +471,18 @@ export default function Home() {
                 <strong>Choose a photo</strong>
                 <span>or drag and drop it here</span>
                 <small>JPG, PNG or WebP · resized to 1280 px in your browser</small>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  disabled={cameraBusy}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void startCamera();
+                  }}
+                >
+                  {cameraBusy ? "Starting camera..." : "Use webcam"}
+                </button>
               </label>
             )}
           </div>
@@ -464,7 +583,7 @@ export default function Home() {
                 <p className={styles.resultKicker}>No photo yet</p>
                 <p className={styles.resultTitle}>Waiting for an image</p>
                 <ol className={styles.steps}>
-                  <li>Choose a sample above or upload a photo of Joshua — or someone else.</li>
+                  <li>Choose a sample, upload a photo, or use your webcam.</li>
                   <li>The image is resized in your browser and sent to the detector.</li>
                   <li>The trained model returns a label and a confidence score.</li>
                 </ol>
@@ -476,8 +595,8 @@ export default function Home() {
         <footer className={styles.footer}>
           <p>
             Images are processed in memory by an Ultralytics endpoint and are not stored by this
-            app. The model was trained on a private dataset of personal photos; only the weights
-            are deployed.
+            app. Webcam access stays in your browser until you capture a photo. The model was trained
+            on a private dataset of personal photos; only the weights are deployed.
           </p>
         </footer>
       </main>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
+import Link from "next/link";
 import styles from "./page.module.css";
 
 type DetectionBox = {
@@ -352,7 +353,12 @@ export default function Home() {
     <div className={styles.page}>
       <main className={styles.main}>
         <header className={styles.header}>
-          <span className={styles.badge}>YOLO · Ultralytics</span>
+          <div className={styles.topBar}>
+            <span className={styles.badge}>YOLO · Ultralytics</span>
+            <Link href="/about" className={styles.navLink}>
+              About the project →
+            </Link>
+          </div>
           <h1 className={styles.title}>
             Is this <span className={styles.accent}>Joshua</span>?
           </h1>

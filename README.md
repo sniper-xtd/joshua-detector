@@ -22,6 +22,7 @@ Browser ──upload──▶ Next.js /api/predict (Vercel)
 - Drag-and-drop or file-picker upload
 - Webcam capture with **Capture & scan**
 - Five clickable sample photos for quick demonstrations
+- About page explaining how detection, privacy, and the stack work
 - Images resized and re-encoded **in the browser** (≤1280 px, <4.5 MB) so they fit Vercel's request limit
 - Bounding boxes drawn over the uploaded photo
 - Clear verdict: **This is Joshua** / **Not Joshua** / **No person detected**, with a confidence meter
